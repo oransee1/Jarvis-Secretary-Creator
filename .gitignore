@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+jarvis_debug.log
+jarvis_control_pos.json
