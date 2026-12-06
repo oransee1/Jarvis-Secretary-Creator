@@ -71,7 +71,10 @@ flowchart LR
 - **원클릭 웹 & 유튜브**:
   - `"엑스 열어줘"` → Chrome으로 `https://x.com`
   - `"재벌 웹사이트 열어줘"` / `"수목토 웹사이트 열어줘"` → Chrome으로 `https://sumokto-agent-5plu.netlify.app`
-  - `"천사 K-Pop 들려줘"` → Chrome으로 유튜브 플레이리스트 재생
+  - `"깃허브 열어줘"` → Chrome으로 `https://github.com`
+  - `"천사 K-Pop 들려줘"` → Chrome으로 K-Pop 유튜브 플레이리스트 재생
+  - `"천사 비지엠 틀어줘"` → Chrome으로 비지엠(BGM) 유튜브 플레이리스트 재생
+  - `"천사 발라드 틀어줘"` → Chrome으로 발라드 유튜브 플레이리스트 재생
 
 ### 4. PyQt6 미니 데스크톱 위젯 (`jarvis_control.pyw`)
 - **220 × 115px 다크 모던 카드**: 타이틀 바 없는 둥근 모서리(`#1E222A`), 드래그 이동 및 마지막 위치 저장(`jarvis_control_pos.json`), 단일 인스턴스(`QLocalServer`) 보장.
