@@ -8,6 +8,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -22,13 +23,20 @@ from faster_whisper import WhisperModel
 import pygame
 import speech_recognition as sr
 
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 VOICE = "ko-KR-SunHiNeural"
 TTS_RATE = "+8%"
 WAKE_WORDS = ["자비스의", "자비스에", "자비스야", "헤이 자비스", "자비스"]
 ALARM_TIME = "07:45"
 FOLLOW_UP_SECONDS = 15.0
 APP_FOLLOW_UP_SECONDS = 30.0
-YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@천사와춤을/playlists"
+YOUTUBE_CHANNEL_URL = "https://www.youtube.com/watch?v=if0F9fKgtKk&list=PLeurASsidfyw&index=2"
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "gemma4:e4b"
@@ -58,6 +66,25 @@ STT_CORRECTIONS = [
     ("이디이", "ide"),
     ("네이버 마이버", "네이버 마이박스"),
     ("마이버", "네이버 마이박스"),
+    ("네이버 마이 박스", "네이버 마이박스"),
+    ("내이버 마이박스", "네이버 마이박스"),
+    ("네이버 마이팍스", "네이버 마이박스"),
+    ("네이버 mybox", "네이버 마이박스"),
+    ("네이버 MYBOX", "네이버 마이박스"),
+    ("마이팍쇼", "네이버 마이박스"),
+    ("아이팍스에", "네이버 마이박스"),
+    ("나잇박스", "네이버 마이박스"),
+    ("하이팍스", "네이버 마이박스"),
+    ("4백 스테이크", "네이버 마이박스"),
+    ("사백 스테이크", "네이버 마이박스"),
+    ("마이 박스", "네이버 마이박스"),
+    ("마이 팍스", "네이버 마이박스"),
+    ("마이팍스", "네이버 마이박스"),
+    ("아이박스", "네이버 마이박스"),
+    ("아이팍스", "네이버 마이박스"),
+    ("하이박스", "네이버 마이박스"),
+    ("MYBOX", "네이버 마이박스"),
+    ("mybox", "네이버 마이박스"),
     ("화이팅", "파이참"),
     ("파이팅", "파이참"),
     ("하이템", "파이참"),
@@ -149,6 +176,80 @@ STT_CORRECTIONS = [
     ("제발 사이트", "재벌 사이트"),
     ("스목토", "수목토"),
     ("투목톡", "수목토"),
+    ("수먹토음", "수목토"),
+    ("수먹토", "수목토"),
+    ("수목톤", "수목토"),
+    ("스목톤", "수목토"),
+    ("숯목토", "수목토"),
+    ("스모크톤", "수목토"),
+    ("웹사이트에 안오죠", "웹사이트 열어줘"),
+    ("안오죠", "열어줘"),
+    ("기타업", "깃허브"),
+    ("기토브", "깃허브"),
+    ("기터브", "깃허브"),
+    ("깃털", "깃허브"),
+    ("열었죠", "열어줘"),
+    ("비씨엠", "BGM"),
+    ("비시엠", "BGM"),
+    ("풀어줘", "틀어줘"),
+    ("재미있게 띄워줘", "제미나이 띄워줘"),
+    ("재미있게 뛰어줘", "제미나이 띄워줘"),
+    ("재미있게 띄어줘", "제미나이 띄워줘"),
+    ("재미있게", "제미나이"),
+    ("재미나잇", "제미나이"),
+    ("제미나잇", "제미나이"),
+    ("지미나잇", "제미나이"),
+    ("재미니잇", "제미나이"),
+    ("제미니", "제미나이"),
+    ("지미니", "제미나이"),
+    ("재미나이", "제미나이"),
+    ("재미니", "제미나이"),
+    ("재미 나이", "제미나이"),
+    ("제미 나이", "제미나이"),
+    ("지미 나이", "제미나이"),
+    ("끼어줘", "띄워줘"),
+    ("뛰어줘", "띄워줘"),
+    ("띄어줘", "띄워줘"),
+    ("코랩 실핼해줘", "코랩 실행해줘"),
+    ("콜랩 실핼해줘", "코랩 실행해줘"),
+    ("골랩 실핼해줘", "코랩 실행해줘"),
+    ("코렙 실행해 줘", "코랩 실행해줘"),
+    ("콜에 띄워줘", "코랩 띄워줘"),
+    ("코렉티아쇼", "코랩 띄워줘"),
+    ("구글 콜랩", "코랩"),
+    ("구글 골랩", "코랩"),
+    ("구글 코렙", "코랩"),
+    ("구글 코레", "코랩"),
+    ("코랩스", "코랩"),
+    ("콜랩", "코랩"),
+    ("골랩", "코랩"),
+    ("코렙", "코랩"),
+    ("코렛", "코랩"),
+    ("코레", "코랩"),
+    ("고랩", "코랩"),
+    ("colab", "코랩"),
+    ("Colab", "코랩"),
+    ("COLAB", "코랩"),
+    ("실핼해줘", "실행해줘"),
+    ("실행해 줘", "실행해줘"),
+    ("실핼해 줘", "실행해줘"),
+    ("열어 줘", "열어줘"),
+    ("띄워 줘", "띄워줘"),
+    ("켜 줘", "켜줘"),
+    ("이 거", "이거"),
+    ("뇌무자", "메모장"),
+    ("메모창", "메모장"),
+    ("메모참", "메모장"),
+    ("메모짱", "메모장"),
+    ("뱀 모짱", "메모장"),
+    ("뱀모짱", "메모장"),
+    ("네 모짱", "메모장"),
+    ("네모짱", "메모장"),
+    ("메모짠", "메모장"),
+    ("메모 짠", "메모장"),
+    ("배 못자", "메모장"),
+    ("배못자", "메모장"),
+    ("모짱", "메모장"),
 ]
 PRICE_CONTEXT_HINTS = ("비트코인", "폴리곤", "시세", "환율", "가격", "달러", "코인", "업비트")
 IDE_TRIGGER_HINTS = ("실행", "시행", "열어", "켜", "띄워", "띄어", "종료", "닫아", "꺼")
@@ -158,7 +259,9 @@ CLOSE_STT_ERRORS = ("조묘", "조유", "조뇨", "종뇨", "종류", "중료", 
 CLOSE_CONTEXT_HINTS = ("시켜", "해줘", "줘", "하", "프로그램")
 last_launched_app: str | None = None
 DEBUG_LOG_PATH = (
-    r"C:\Users\user\PycharmProjects\jarvis-Female Secretary-Creator\jarvis_debug.log"
+    os.path.join(os.path.dirname(sys.executable), "jarvis_debug.log")
+    if getattr(sys, "frozen", False)
+    else r"C:\Users\user\PycharmProjects\jarvis-Female Secretary-Creator\jarvis_debug.log"
 )
 _log_lock = threading.Lock()
 
@@ -563,32 +666,59 @@ def _is_process_running(image_name: str) -> bool:
 
 
 def _run_schtasks(tr_cmd: str) -> None:
-    task_name = "JarvisAppLaunch"
-    steps = [
-        (
-            "Create",
-            ["schtasks", "/Create", "/TN", task_name, "/TR", tr_cmd, "/SC", "ONCE", "/ST", "00:00", "/F"],
-        ),
-        ("Run", ["schtasks", "/Run", "/TN", task_name]),
-    ]
-    for step_name, cmd in steps:
-        res = subprocess.run(cmd, capture_output=True, text=True, errors="ignore", timeout=5)
-        log_event(
-            "INFO" if res.returncode == 0 else "WARNING",
-            f"schtasks {step_name} (rc={res.returncode}): stdout={res.stdout.strip()!r}, stderr={res.stderr.strip()!r}",
-        )
-    time.sleep(2.0)
-    res_del = subprocess.run(
-        ["schtasks", "/Delete", "/TN", task_name, "/F"],
-        capture_output=True,
-        text=True,
-        errors="ignore",
-        timeout=5,
-    )
-    log_event(
-        "INFO" if res_del.returncode == 0 else "WARNING",
-        f"schtasks Delete (rc={res_del.returncode}): stdout={res_del.stdout.strip()!r}, stderr={res_del.stderr.strip()!r}",
-    )
+    task_name = f"JarvisAppLaunch_{int(time.time() * 1000)}"
+    temp_cmd_path: str | None = None
+    actual_tr = tr_cmd
+    try:
+        if len(tr_cmd) > 250:
+            tmp = tempfile.NamedTemporaryFile(
+                delete=False, suffix=".cmd", mode="w", encoding="utf-8"
+            )
+            tmp.write(f"@echo off\nstart \"\" {tr_cmd}\n")
+            tmp.close()
+            temp_cmd_path = tmp.name
+            actual_tr = f'cmd.exe /c "{temp_cmd_path}"'
+
+        steps = [
+            (
+                "Create",
+                ["schtasks", "/Create", "/TN", task_name, "/TR", actual_tr, "/SC", "ONCE", "/ST", "00:00", "/F"],
+            ),
+            ("Run", ["schtasks", "/Run", "/TN", task_name]),
+        ]
+        for step_name, cmd in steps:
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, errors="ignore", timeout=5)
+                log_event(
+                    "INFO" if res.returncode == 0 else "WARNING",
+                    f"schtasks {step_name} (rc={res.returncode}): stdout={res.stdout.strip()!r}, stderr={res.stderr.strip()!r}",
+                )
+            except Exception as e:
+                log_event("WARNING", f"schtasks {step_name} 예외 무시: {e}")
+
+        time.sleep(2.0)
+        try:
+            res_del = subprocess.run(
+                ["schtasks", "/Delete", "/TN", task_name, "/F"],
+                capture_output=True,
+                text=True,
+                errors="ignore",
+                timeout=5,
+            )
+            log_event(
+                "INFO" if res_del.returncode == 0 else "WARNING",
+                f"schtasks Delete (rc={res_del.returncode}): stdout={res_del.stdout.strip()!r}, stderr={res_del.stderr.strip()!r}",
+            )
+        except Exception as e:
+            log_event("WARNING", f"schtasks Delete 예외 무시: {e}")
+    except Exception:
+        log_event("ERROR", f"schtasks 실행 중 예외:\n{traceback.format_exc()}")
+    finally:
+        if temp_cmd_path and os.path.exists(temp_cmd_path):
+            try:
+                os.remove(temp_cmd_path)
+            except OSError:
+                pass
 
 
 def _spawn_paint() -> None:
@@ -916,9 +1046,20 @@ JAEBEOL_DIRECT_PHRASES = (
 )
 JAEBEOL_KEYWORDS = ("재벌", "제벌", "재벌이", "수목토")
 JAEBEOL_ACTION_HINTS = ("웹사이트", "웹", "사이트", "실행", "열어", "켜", "띄워", "띄어")
-CHEONSA_KPOP_URL = "https://www.youtube.com/watch?v=hqpJ9JUgZ2U&list=PLeurASsidfyw"
+CHEONSA_KPOP_URL = "https://www.youtube.com/watch?v=if0F9fKgtKk&list=PLeurASsidfyw&index=2"
+CHEONSA_KPOP_DIRECT = ("k-pop", "k pop", "케이팝", "케이 팝", "팝")
 CHEONSA_TOPICS = ("k-pop", "k pop", "케이팝", "케이 팝", "팝", "음악", "노래", "춤")
 CHEONSA_PLAY_VERBS = ("들려", "틀어", "재생", "켜", "열어")
+CHEONSA_BGM_URL = "https://www.youtube.com/watch?v=iOvA-PFZdoM&list=PLaYUHvSczB4c&index=8"
+CHEONSA_BGM_TOPICS = ("비지엠", "bgm", "bcm", "비씨엠", "비시엠")
+CHEONSA_BALLAD_URL = "https://www.youtube.com/watch?v=BxFGf4_0trA&list=PLBt6RSNa6C2g&index=2"
+CHEONSA_BALLAD_TOPICS = ("발라드", "알앤비", "r&b")
+GITHUB_URL = "https://github.com"
+GITHUB_KEYWORDS = ("깃허브", "깃헙", "github")
+GEMINI_URL = "https://gemini.google.com/app?is_sa=1&is_sa=1&android-min-version=301356232&ios-min-version=322.0&campaign_id=bkws&utm_source=sem&utm_medium=paid-media&utm_campaign=bkws&pt=9008&mt=8&ct=p-growth-sem-bkws&gclsrc=aw.ds&gad_source=1&gad_campaignid=20437330476&gbraid=0AAAAApk5BhnrrAPYUxjTpul1_LGZmBjoy&gclid=Cj0KCQiArNTYBhCTARIsAFDons8tNvgxEfdnk7mo7wfQxkiljwTOVpUzO55gYOChBvcl_tv5VxP2OpEaAkYnEALw_wcB"
+GEMINI_VERBS = ("띄워", "띄어", "뛰어", "열어", "켜", "실행", "보여")
+COLAB_URL = "https://colab.research.google.com/drive/1YpSY3zJNX6t6PeGbrDUdwxbUUBHHvTao?hl=ko"
+COLAB_VERBS = ("실행", "실핼", "열어", "띄워", "띄어", "켜", "보여", "가", "이동")
 
 
 def is_open_x_command(cmd: str) -> bool:
@@ -943,40 +1084,104 @@ def is_open_jaebeol_command(cmd: str) -> bool:
 
 def is_play_cheonsa_kpop_command(cmd: str) -> bool:
     cmd_lower = cmd.lower()
+    has_prefix = (
+        ("천사" in cmd_lower)
+        or ("전사" in cmd_lower)
+        or ("인사" in cmd_lower)
+    )
+    if has_prefix and any(k in cmd_lower for k in CHEONSA_KPOP_DIRECT):
+        return True
     has_cheonsa = (
-        ("천사" in cmd_lower and any(k in cmd_lower for k in CHEONSA_TOPICS))
+        (has_prefix and any(k in cmd_lower for k in CHEONSA_TOPICS))
         or ("천사와춤을" in cmd_lower)
     )
     has_play = any(v in cmd_lower for v in CHEONSA_PLAY_VERBS)
     return has_cheonsa and has_play
 
 
+def is_play_cheonsa_bgm_command(cmd: str) -> bool:
+    cmd_lower = cmd.lower()
+    return ("천사" in cmd_lower or "전사" in cmd_lower) and any(
+        k in cmd_lower for k in CHEONSA_BGM_TOPICS
+    )
+
+
+def is_play_cheonsa_ballad_command(cmd: str) -> bool:
+    cmd_lower = cmd.lower()
+    has_prefix = (
+        ("천사" in cmd_lower)
+        or ("전사" in cmd_lower)
+        or ("인사" in cmd_lower)
+    )
+    return has_prefix and any(k in cmd_lower for k in CHEONSA_BALLAD_TOPICS)
+
+
+def is_open_github_command(cmd: str) -> bool:
+    cmd_lower = cmd.lower()
+    has_gh = any(k in cmd_lower for k in GITHUB_KEYWORDS)
+    has_verb = any(v in cmd_lower for v in X_LAUNCH_VERBS)
+    return has_gh and has_verb
+
+
+def is_open_gemini_command(cmd: str) -> bool:
+    cmd_lower = cmd.lower()
+    has_gemini = ("제미나이" in cmd_lower) or ("gemini" in cmd_lower)
+    has_verb = any(v in cmd_lower for v in GEMINI_VERBS)
+    return has_gemini and has_verb
+
+
+def is_open_colab_command(cmd: str) -> bool:
+    cmd_lower = cmd.lower().strip(" \t\r\n,.!?…~")
+    if ("코랩" in cmd_lower) or ("colab" in cmd_lower):
+        return True
+    stripped = cmd_lower
+    for w in sorted(WAKE_WORDS, key=len, reverse=True):
+        if stripped.startswith(w):
+            stripped = stripped[len(w):].strip(" \t\r\n,.!?…~")
+            break
+    return stripped in ("이거", "이 거", "이걸", "이거를")
+
+
 def is_open_url_command(cmd: str) -> bool:
     return (
         is_open_x_command(cmd)
         or is_open_jaebeol_command(cmd)
+        or is_play_cheonsa_bgm_command(cmd)
+        or is_play_cheonsa_ballad_command(cmd)
         or is_play_cheonsa_kpop_command(cmd)
+        or is_open_github_command(cmd)
+        or is_open_gemini_command(cmd)
+        or is_open_colab_command(cmd)
     )
 
 
 def _open_url_in_chrome(url: str, label: str, speak_msg: str, cmd: str) -> bool:
     global last_launched_app
     log_event("INFO", f'의도 분류: OPEN_URL(label={label}, url="{url}") (cmd={cmd!r})')
-    resolved = _resolve_chrome()
-    if resolved is None:
-        log_event("WARNING", f"크롬 경로 미발견, 기본 브라우저로 URL 열기: {url}")
-        webbrowser.open(url)
-        speak(speak_msg)
-        return True
-    chrome_path, _ = resolved
     try:
+        resolved = _resolve_chrome()
+        if resolved is None:
+            log_event("WARNING", f"크롬 경로 미발견, 기본 브라우저로 URL 열기: {url}")
+            webbrowser.open(url)
+            try:
+                speak(speak_msg)
+            except Exception as e:
+                log_event("WARNING", f"{label} TTS 안내 예외 무시: {e}")
+            return True
+        chrome_path, _ = resolved
         _spawn_target(chrome_path, [url])
         last_launched_app = "구글 크롬"
         log_event("INFO", f'URL 실행 완료: target={chrome_path}, url="{url}"')
-        speak(speak_msg)
+        try:
+            speak(speak_msg)
+        except Exception as e:
+            log_event("WARNING", f"{label} TTS 안내 예외 무시: {e}")
     except Exception:
         log_event("ERROR", f"{label} URL 실행 실패:\n{traceback.format_exc()}")
-        speak(f"상훈님, 구글 크롬으로 {label}을 여는 중 오류가 발생했습니다.")
+        try:
+            speak(f"상훈님, 구글 크롬으로 {label}을 여는 중 오류가 발생했습니다.")
+        except Exception:
+            pass
     return True
 
 
@@ -992,11 +1197,46 @@ def open_url_command(cmd: str) -> bool:
             "알겠습니다. 상훈님, 구글 크롬으로 재벌 웹사이트를 열겠습니다.",
             cmd,
         )
+    if is_play_cheonsa_bgm_command(cmd):
+        return _open_url_in_chrome(
+            CHEONSA_BGM_URL,
+            "천사 비지엠",
+            "알겠습니다. 상훈님, 천사 비지엠을 재생하겠습니다.",
+            cmd,
+        )
+    if is_play_cheonsa_ballad_command(cmd):
+        return _open_url_in_chrome(
+            CHEONSA_BALLAD_URL,
+            "천사 발라드",
+            "알겠습니다. 상훈님, 천사 발라드를 재생하겠습니다.",
+            cmd,
+        )
     if is_play_cheonsa_kpop_command(cmd):
         return _open_url_in_chrome(
             CHEONSA_KPOP_URL,
             "천사 K-Pop",
             "알겠습니다. 상훈님, 천사 K-Pop 음악을 재생하겠습니다.",
+            cmd,
+        )
+    if is_open_github_command(cmd):
+        return _open_url_in_chrome(
+            GITHUB_URL,
+            "GitHub",
+            "알겠습니다. 상훈님, 구글 크롬으로 깃허브를 열겠습니다.",
+            cmd,
+        )
+    if is_open_gemini_command(cmd):
+        return _open_url_in_chrome(
+            GEMINI_URL,
+            "Gemini",
+            "알겠습니다. 상훈님, 구글 크롬으로 제미나이를 띄우겠습니다.",
+            cmd,
+        )
+    if is_open_colab_command(cmd):
+        return _open_url_in_chrome(
+            COLAB_URL,
+            "Colab",
+            "알겠습니다. 상훈님, 구글 크롬으로 코랩 작업창을 띄우겠습니다.",
             cmd,
         )
     return False
@@ -1063,6 +1303,33 @@ def normalize_stt_text(text: str) -> str:
     for bad, good in STT_CORRECTIONS:
         if bad in normalized:
             normalized = normalized.replace(bad, good)
+    normalized = re.sub(
+        r"(?<![a-z])bcm(?![a-z])", "BGM", normalized, flags=re.IGNORECASE
+    )
+    normalized = re.sub(
+        r"(?<![a-z])gemini(?![a-z])", "제미나이", normalized, flags=re.IGNORECASE
+    )
+    if ("전사" in normalized or "인사" in normalized) and any(
+        h in normalized.lower()
+        for h in (
+            "bgm",
+            "비지엠",
+            "발라드",
+            "알앤비",
+            "r&b",
+            "k-pop",
+            "k pop",
+            "케이팝",
+            "케이 팝",
+            "팝",
+            "음악",
+            "노래",
+            "틀어",
+            "들려",
+            "재생",
+        )
+    ):
+        normalized = normalized.replace("전사", "천사").replace("인사", "천사")
     normalized = re.sub(r"(?<!파이)참 프로", "파이참", normalized)
     if not any(p in normalized for p in PRICE_CONTEXT_HINTS):
         if re.fullmatch(r"\s*(?:8,?000|3,?000|1,?000)\s*[,.!?…~]*\s*", normalized):

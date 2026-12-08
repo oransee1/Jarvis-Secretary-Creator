@@ -5,3 +5,5 @@ __pycache__/
 tokens.json
 jarvis_debug.log
 jarvis_control_pos.json
+build/
+dist/

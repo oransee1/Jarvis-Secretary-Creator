@@ -1,32 +1,55 @@
+import ctypes
+import io
 import json
 import os
 import subprocess
 import sys
+import threading
 
-from PyQt6.QtCore import QPoint, Qt, QTimer
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-BASE_DIR = r"C:\Users\user\PycharmProjects\jarvis-Female Secretary-Creator"
+IS_FROZEN = getattr(sys, "frozen", False)
+BASE_DIR = (
+    os.path.dirname(sys.executable)
+    if IS_FROZEN
+    else r"C:\Users\user\PycharmProjects\jarvis-Female Secretary-Creator"
+)
 PYTHON_EXE = r"C:\Users\user\AppData\Local\OpenJarvis\src\.venv\Scripts\python.exe"
 JARVIS_SCRIPT = os.path.join(BASE_DIR, "voice_jarvis.py")
+VOICE_EXE = os.path.join(BASE_DIR, "voice_jarvis.exe")
 POS_FILE = os.path.join(BASE_DIR, "jarvis_control_pos.json")
 SINGLE_INSTANCE_KEY = "JarvisVoiceControlSingleInstance"
+
+
+def _resolve_icon_path() -> str | None:
+    candidates = [
+        os.path.join(getattr(sys, "_MEIPASS", BASE_DIR), "imsges", "icon.ico"),
+        os.path.join(BASE_DIR, "imsges", "icon.ico"),
+        os.path.join(getattr(sys, "_MEIPASS", BASE_DIR), "imsges", "icon.png"),
+        os.path.join(BASE_DIR, "imsges", "icon.png"),
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return None
 
 
 def _cleanup_stray_jarvis() -> None:
     ps_cmd = (
         "Get-CimInstance Win32_Process | "
-        "Where-Object { $_.Name -like '*python*' -and $_.CommandLine -like '*voice_jarvis.py*' } | "
+        "Where-Object { $_.Name -eq 'voice_jarvis.exe' -or ($_.Name -like '*python*' -and $_.CommandLine -like '*voice_jarvis.py*') } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
     )
     try:
@@ -40,15 +63,80 @@ def _cleanup_stray_jarvis() -> None:
         pass
 
 
+class JarvisLogWindow(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("자비스(Jarvis) 실시간 로그")
+        self.resize(740, 380)
+        icon_path = _resolve_icon_path()
+        if icon_path:
+            self.setWindowIcon(QIcon(icon_path))
+        self.setStyleSheet("background-color: #111827; color: #E2E8F0;")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
+
+        self.log_view = QPlainTextEdit(self)
+        self.log_view.setReadOnly(True)
+        self.log_view.setMaximumBlockCount(1000)
+        self.log_view.setFont(QFont("Malgun Gothic", 9))
+        self.log_view.setStyleSheet(
+            """
+            QPlainTextEdit {
+                background-color: #0F172A;
+                color: #E2E8F0;
+                border: 1px solid #334155;
+                border-radius: 8px;
+                padding: 6px;
+                font-family: "Consolas", "Malgun Gothic", "맑은 고딕", monospace;
+            }
+            """
+        )
+        layout.addWidget(self.log_view)
+
+    def append_line(self, line: str) -> None:
+        bar = self.log_view.verticalScrollBar()
+        at_bottom = True
+        saved_value = 0
+        if bar is not None:
+            saved_value = bar.value()
+            at_bottom = (bar.maximum() <= 0) or (saved_value >= bar.maximum() - 4)
+        self.log_view.appendPlainText(line)
+        if bar is not None:
+            if at_bottom:
+                bar.setValue(bar.maximum())
+            else:
+                bar.setValue(saved_value)
+
+    def show_near_screen_center(self) -> None:
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            geom = screen.availableGeometry()
+            x = geom.left() + max(20, (geom.width() - self.width()) // 2)
+            y = geom.top() + max(20, (geom.height() - self.height()) // 2)
+            self.move(x, y)
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+
 class JarvisControlWidget(QWidget):
+    log_received = pyqtSignal(str)
+
     def __init__(self) -> None:
         super().__init__()
         self._is_on = False
         self._proc: subprocess.Popen | None = None
         self._drag_offset: QPoint | None = None
         self._ready_gen = 0
+        self._log_window = JarvisLogWindow()
+        self.log_received.connect(self._log_window.append_line)
 
         self.setWindowTitle("자비스(Jarvis)음성 콘트롤")
+        icon_path = _resolve_icon_path()
+        if icon_path:
+            self.setWindowIcon(QIcon(icon_path))
         self.setFixedSize(220, 115)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window
@@ -221,19 +309,48 @@ class JarvisControlWidget(QWidget):
         else:
             self._start_jarvis()
 
+    def _read_proc_output(self, proc: subprocess.Popen) -> None:
+        if proc.stdout is None:
+            return
+        try:
+            reader = io.TextIOWrapper(
+                proc.stdout, encoding="utf-8", errors="replace", line_buffering=True
+            )
+            for raw_line in reader:
+                line = raw_line.rstrip("\r\n")
+                if line:
+                    self.log_received.emit(line)
+        except Exception:
+            pass
+
     def _start_jarvis(self) -> None:
         _cleanup_stray_jarvis()
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
+        launch_cmd = (
+            [VOICE_EXE]
+            if (IS_FROZEN and os.path.isfile(VOICE_EXE))
+            else [PYTHON_EXE, "-u", JARVIS_SCRIPT]
+        )
+        self._log_window.log_view.clear()
+        self._log_window.append_line("[시스템] 자비스 음성 비서를 시작합니다...")
+        self._log_window.show_near_screen_center()
         try:
             self._proc = subprocess.Popen(
-                [PYTHON_EXE, "-u", JARVIS_SCRIPT],
+                launch_cmd,
                 cwd=BASE_DIR,
                 env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                bufsize=0,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
-        except Exception:
+            threading.Thread(
+                target=self._read_proc_output, args=(self._proc,), daemon=True
+            ).start()
+        except Exception as e:
+            self._log_window.append_line(f"[오류] 실행 실패: {e}")
             self._proc = None
             self._apply_off_state()
             return
@@ -260,6 +377,7 @@ class JarvisControlWidget(QWidget):
                 pass
             self._proc = None
         _cleanup_stray_jarvis()
+        self._log_window.hide()
         self._apply_off_state()
 
     def _check_process_alive(self) -> None:
@@ -292,11 +410,21 @@ class JarvisControlWidget(QWidget):
         self._save_position()
         if self._is_on or self._proc is not None:
             self._stop_jarvis()
+        self._log_window.close()
         event.accept()
 
 
 def main() -> None:
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "Jarvis.VoiceControl.App"
+        )
+    except Exception:
+        pass
     app = QApplication(sys.argv)
+    icon_path = _resolve_icon_path()
+    if icon_path:
+        app.setWindowIcon(QIcon(icon_path))
 
     probe = QLocalSocket()
     probe.connectToServer(SINGLE_INSTANCE_KEY)
@@ -323,6 +451,8 @@ def main() -> None:
 
     server.newConnection.connect(_activate_existing)
     widget.show()
+    if "--on" in sys.argv[1:]:
+        QTimer.singleShot(150, widget._start_jarvis)
     sys.exit(app.exec())
 
 
